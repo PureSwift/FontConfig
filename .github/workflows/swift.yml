@@ -6,43 +6,68 @@ jobs:
     name: macOS
     runs-on: macos-latest
     steps:
-    - name: Install Swift
-      uses: slashmo/install-swift@v0.3.0
-      with:
-        version: 6.0.3
     - name: Checkout
-      uses: actions/checkout@v2
+      uses: actions/checkout@v4
+    - name: Setup Swift
+      uses: SwiftyLab/setup-swift@latest
+      with:
+        swift-version: "6.4.2"
     - name: Swift Version
       run: swift --version
     - name: Install dependencies
       run: brew install fontconfig
+    # The build leaves this package's module as libFontConfig.a among the
+    # products, and on a file system that ignores case `-lfontconfig`
+    # finds it before Homebrew's libfontconfig.dylib. Searching every
+    # directory for a dylib first finds fontconfig's own.
     - name: Build (Debug)
-      run: swift build -c debug
+      run: swift build -c debug -Xlinker -search_dylibs_first
     - name: Build (Release)
-      run: swift build -c release
+      run: swift build -c release -Xlinker -search_dylibs_first
     - name: Test (Debug)
-      run: swift test -c debug
-  
+      run: swift test -c debug -Xlinker -search_dylibs_first
+
   linux:
-    name: Linux
+    name: Linux (${{ matrix.container }})
+    runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        swift: [6.0.3]
-    runs-on: ubuntu-20.04
+        container: ["swift:6.4.2-trixie"]
+    container: ${{ matrix.container }}
     steps:
-    - name: Install Swift
-      uses: slashmo/install-swift@v0.3.0
-      with:
-        version: ${{ matrix.swift }}
     - name: Checkout
-      uses: actions/checkout@v2
+      uses: actions/checkout@v4
     - name: Swift Version
       run: swift --version
     - name: Install dependencies
-      run: sudo apt-get install -y libfontconfig-dev
+      # The tests list and read the fonts installed: DejaVu's are TrueType.
+      run: |
+        apt-get update
+        apt-get install -y --no-install-recommends \
+          libfontconfig-dev fontconfig fonts-dejavu-core pkg-config
     - name: Build (Debug)
       run: swift build -c debug
     - name: Build (Release)
       run: swift build -c release
     - name: Test (Debug)
       run: swift test -c debug
+
+  cmake-linux:
+    name: CMake (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.4.2-trixie
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Install dependencies
+      run: |
+        apt-get update
+        apt-get install -y --no-install-recommends \
+          cmake ninja-build pkg-config libfontconfig-dev
+    - name: Configure
+      run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    - name: Build
+      run: cmake --build build
+    - name: Install
+      run: cmake --install build --prefix "$PWD/stage"

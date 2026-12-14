@@ -88,6 +88,82 @@ public final class Pattern {
         }
         return intValue
     }
+
+    /// Every value of a key that is a string, in order: a font's family in
+    /// each language it's named in, for one.
+    public func strings(for key: Key) -> [String] {
+        var values: [String] = []
+        var position: Int32 = 0
+        while let value = string(for: key, at: position) {
+            values.append(value)
+            position += 1
+        }
+        return values
+    }
+
+    public func bool(for key: Key, at position: Int32 = 0) -> Bool? {
+        var value: FcBool = 0
+        guard FcPatternGetBool(internalPointer, key.rawValue, position, &value) == FcResultMatch else {
+            return nil
+        }
+        return value != 0
+    }
+
+    /// A number, from a value that's a double or an integer.
+    public func double(for key: Key, at position: Int32 = 0) -> Double? {
+        var value: Double = 0
+        guard FcPatternGetDouble(internalPointer, key.rawValue, position, &value) == FcResultMatch else {
+            return nil
+        }
+        return value
+    }
+
+    /// A range of numbers, as a variable font gives for its weight, width
+    /// and size.
+    public func range(for key: Key, at position: Int32 = 0) -> ClosedRange<Double>? {
+        var range: OpaquePointer?
+        guard FcPatternGetRange(internalPointer, key.rawValue, position, &range) == FcResultMatch,
+              let range else {
+            return nil
+        }
+        var lower: Double = 0
+        var upper: Double = 0
+        guard FcRangeGetDouble(range, &lower, &upper) != 0, lower <= upper else {
+            return nil
+        }
+        return lower ... upper
+    }
+
+    /// The languages of a value that's a language set, as RFC 3066 tags
+    /// such as `en` and `zh-tw`, sorted.
+    public func languages(for key: Key = .languages, at position: Int32 = 0) -> [String] {
+        var languageSet: OpaquePointer?
+        guard FcPatternGetLangSet(internalPointer, key.rawValue, position, &languageSet) == FcResultMatch,
+              let languageSet,
+              let strings = FcLangSetGetLangs(languageSet) else {
+            return []
+        }
+        defer { FcStrSetDestroy(strings) }
+        guard let list = FcStrListCreate(strings) else {
+            return []
+        }
+        defer { FcStrListDone(list) }
+        var languages: [String] = []
+        while let language = FcStrListNext(list) {
+            languages.append(String(cString: language))
+        }
+        return languages.sorted()
+    }
+
+    /// The number of Unicode characters in a value that's a character set.
+    public func characterCount(for key: Key = .characters, at position: Int32 = 0) -> Int? {
+        var characters: OpaquePointer?
+        guard FcPatternGetCharSet(internalPointer, key.rawValue, position, &characters) == FcResultMatch,
+              let characters else {
+            return nil
+        }
+        return Int(FcCharSetCount(characters))
+    }
 }
 
 // MARK: - Equatable
@@ -186,6 +262,41 @@ public extension Pattern {
     }
 }
 
+public extension Pattern {
+
+    /// The style, such as "Bold Italic".
+    var style: String? { string(for: .style) }
+
+    /// The full name, such as "DejaVu Sans Bold".
+    var fullName: String? { string(for: .fullName) }
+
+    /// The PostScript name, such as "DejaVuSans-Bold".
+    var postScriptName: String? { string(for: .postScriptName) }
+
+    /// The font file's path.
+    var file: String? { string(for: .file) }
+
+    /// The face's index in its file. A named instance of a variable font
+    /// keeps its number in the upper 16 bits.
+    var index: Int32? { integer(for: .index) }
+
+    /// The font's format, as FreeType names it: "TrueType", "CFF", "Type 1".
+    var fontFormat: String? { string(for: .fontFormat) }
+
+    /// The version in the font's `head` table, as a 16.16 fixed-point number.
+    var fontVersion: Int32? { integer(for: .fontVersion) }
+
+    /// Whether the face is a variable font, as a whole rather than one of
+    /// its named instances.
+    var isVariable: Bool? { bool(for: .variable) }
+
+    /// Whether the face is one named instance of a variable font.
+    var isNamedInstance: Bool? { bool(for: .namedInstance) }
+
+    /// Whether the face has outlines, rather than bitmaps only.
+    var isOutline: Bool? { bool(for: .outline) }
+}
+
 // MARK: - Supporting Types
 
 public extension Pattern {
@@ -227,4 +338,38 @@ public extension Pattern.Key {
     static var slant: Pattern.Key { .init(FC_SLANT) }
     
     static var width: Pattern.Key { .init(FC_WIDTH) }
+
+    static var style: Pattern.Key { .init(FC_STYLE) }
+
+    static var fullName: Pattern.Key { .init(FC_FULLNAME) }
+
+    static var postScriptName: Pattern.Key { .init(FC_POSTSCRIPT_NAME) }
+
+    static var foundry: Pattern.Key { .init(FC_FOUNDRY) }
+
+    static var file: Pattern.Key { .init(FC_FILE) }
+
+    static var index: Pattern.Key { .init(FC_INDEX) }
+
+    static var fontFormat: Pattern.Key { .init(FC_FONTFORMAT) }
+
+    static var fontVersion: Pattern.Key { .init(FC_FONTVERSION) }
+
+    static var variable: Pattern.Key { .init(FC_VARIABLE) }
+
+    static var namedInstance: Pattern.Key { .init(FC_NAMED_INSTANCE) }
+
+    static var outline: Pattern.Key { .init(FC_OUTLINE) }
+
+    static var scalable: Pattern.Key { .init(FC_SCALABLE) }
+
+    static var color: Pattern.Key { .init(FC_COLOR) }
+
+    static var spacing: Pattern.Key { .init(FC_SPACING) }
+
+    /// The languages a font covers: a language set.
+    static var languages: Pattern.Key { .init(FC_LANG) }
+
+    /// The characters a font covers: a character set.
+    static var characters: Pattern.Key { .init(FC_CHARSET) }
 }
