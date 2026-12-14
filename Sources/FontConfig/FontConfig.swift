@@ -140,8 +140,22 @@ public final class FontConfiguration {
     /// one read anew, so a value got from `current` before keeps the old
     /// one. Returns false when the new configuration couldn't be read, and
     /// the old one is kept.
+    ///
+    /// fontconfig looks for changes only once its rescan interval has
+    /// passed, 30 seconds unless it's configured otherwise, and does
+    /// nothing before then. To see a font just installed, call `reload()`.
     @discardableResult
     public static func bringUpToDate() -> Bool {
         FcInitBringUptoDate() != 0
+    }
+
+    /// Reads the configuration and the fonts again at once, whether or not
+    /// anything is known to have changed. Like `bringUpToDate()`, it
+    /// replaces the current configuration, and returns false and keeps the
+    /// old one when the new one couldn't be read. Fonts added for the
+    /// application aren't in the new configuration.
+    @discardableResult
+    public static func reload() -> Bool {
+        FcInitReinitialize() != 0
     }
 }

@@ -91,4 +91,10 @@ import FontConfig
         #expect(FontConfiguration.bringUpToDate())
         #expect(FontConfiguration.current.isUpToDate)
     }
+
+    @Test func reloadsFonts() {
+        let count = FontConfiguration.current.fonts(keys: [.file, .index]).count
+        #expect(FontConfiguration.reload())
+        #expect(FontConfiguration.current.fonts(keys: [.file, .index]).count == count)
+    }
 }
