@@ -25,11 +25,14 @@ public final class FontConfiguration {
         self.internalPointer = pointer
     }
     
+    /// The process's current configuration. Each value holds a reference
+    /// of its own, so letting it go leaves the configuration in place.
     public static var current: FontConfiguration {
         get {
-            self.init(FcConfigGetCurrent())
+            self.init(FcConfigReference(nil))
         }
         set {
+            // The process takes a reference of its own.
             FcConfigSetCurrent(newValue.internalPointer)
         }
     }
